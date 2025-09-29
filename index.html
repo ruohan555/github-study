@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FPS练枪小游戏</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: #111;
+            font-family: Arial, sans-serif;
+            overflow: hidden;
+            cursor: none;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(to bottom, #1a2980, #26d0ce);
+        }
+        
+        #crosshair {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            pointer-events: none;
+            z-index: 100;
+            transform: translate(-50%, -50%);
+        }
+        
+        .target {
+            position: absolute;
+            border-radius: 50%;
+            cursor: none;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+        
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 18px;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+        }
+        
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            z-index: 20;
+        }
+        
+        #startScreen h1 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            color: #4CAF50;
+        }
+        
+        #startScreen p {
+            font-size: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+            max-width: 600px;
+        }
+        
+        #startButton {
+            background: #4CAF50;
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            font-size: 20px;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+        
+        #startButton:hover {
+            background: #45a049;
+        }
+        
+        #gameOverScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            z-index: 20;
+        }
+        
+        #gameOverScreen h2 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            color: #f44336;
+        }
+        
+        #finalScore {
+            font-size: 36px;
+            margin-bottom: 30px;
+        }
+        
+        #restartButton {
+            background: #4CAF50;
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            font-size: 20px;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: background 0.3s;
+        }
+        
+        #restartButton:hover {
+            background: #45a049;
+        }
+        
+        .hit-effect {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.7);
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <!-- 准星 -->
+        <div id="crosshair">
+            <svg width="30" height="30" viewBox="0 0 30 30">
+                <circle cx="15" cy="15" r="8" fill="none" stroke="white" stroke-width="2"/>
+                <line x1="15" y1="5" x2="15" y2="10" stroke="white" stroke-width="2"/>
+                <line x1="15" y1="20" x2="15" y2="25" stroke="white" stroke-width="2"/>
+                <line x1="5" y1="15" x2="10" y2="15" stroke="white" stroke-width="2"/>
+                <line x1="20" y1="15" x2="25" y2="15" stroke="white" stroke-width="2"/>
+            </svg>
+        </div>
+        
+        <!-- UI界面 -->
+        <div id="ui">
+            <div>得分: <span id="score">0</span></div>
+            <div>时间: <span id="timer">60</span>s</div>
+            <div>命中率: <span id="accuracy">0</span>%</div>
+        </div>
+        
+        <!-- 开始界面 -->
+        <div id="startScreen">
+            <h1>FPS练枪小游戏</h1>
+            <p>使用鼠标瞄准并点击射击靶子。在60秒内尽可能多地击中靶子来获得高分！</p>
+            <p>红色靶子(10分)、蓝色快速靶子(20分)、金色大靶子(30分)</p>
+            <button id="startButton">开始游戏</button>
+        </div>
+        
+        <!-- 游戏结束界面 -->
+        <div id="gameOverScreen">
+            <h2>游戏结束</h2>
+            <div id="finalScore">得分: 0</div>
+            <button id="restartButton">重新开始</button>
+        </div>
+    </div>
+
+    <script>
+        // 游戏变量
+        let score = 0;
+        let timeLeft = 60;
+        let shotsFired = 0;
+        let targetsHit = 0;
+        let gameActive = false;
+        let timer;
+        let targetSpawnTimer;
+        
+        // DOM元素
+        const gameContainer = document.getElementById('gameContainer');
+        const crosshair = document.getElementById('crosshair');
+        const scoreElement = document.getElementById('score');
+        const timerElement = document.getElementById('timer');
+        const accuracyElement = document.getElementById('accuracy');
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const finalScoreElement = document.getElementById('finalScore');
+        const startButton = document.getElementById('startButton');
+        const restartButton = document.getElementById('restartButton');
+        
+        // 隐藏准星直到游戏开始
+        crosshair.style.display = 'none';
+        
+        // 跟随鼠标移动准星
+        document.addEventListener('mousemove', (e) => {
+            crosshair.style.left = e.clientX + 'px';
+            crosshair.style.top = e.clientY + 'px';
+        });
+        
+        // 点击射击
+        document.addEventListener('click', (e) => {
+            if (!gameActive) return;
+            
+            // 增加射击次数
+            shotsFired++;
+            updateAccuracy();
+            
+            // 创建射击特效
+            const hitEffect = document.createElement('div');
+            hitEffect.className = 'hit-effect';
+            hitEffect.style.left = (e.clientX - 10) + 'px';
+            hitEffect.style.top = (e.clientY - 10) + 'px';
+            gameContainer.appendChild(hitEffect);
+            
+            // 0.1秒后移除特效
+            setTimeout(() => {
+                if (hitEffect.parentNode) {
+                    hitEffect.remove();
+                }
+            }, 100);
+            
+            // 检查是否击中靶子
+            const targets = document.querySelectorAll('.target');
+            targets.forEach(target => {
+                const rect = target.getBoundingClientRect();
+                const targetX = rect.left + rect.width / 2;
+                const targetY = rect.top + rect.height / 2;
+                const distance = Math.sqrt(Math.pow(e.clientX - targetX, 2) + Math.pow(e.clientY - targetY, 2));
+                
+                // 如果点击位置在靶子范围内
+                if (distance <= rect.width / 2) {
+                    // 增加得分和命中次数
+                    const points = parseInt(target.dataset.points);
+                    score += points;
+                    targetsHit++;
+                    scoreElement.textContent = score;
+                    updateAccuracy();
+                    
+                    // 移除靶子
+                    target.remove();
+                }
+            });
+        });
+        
+        // 更新命中率
+        function updateAccuracy() {
+            if (shotsFired === 0) {
+                accuracyElement.textContent = '0';
+                return;
+            }
+            const accuracy = Math.round((targetsHit / shotsFired) * 100);
+            accuracyElement.textContent = accuracy;
+        }
+        
+        // 生成靶子
+        function spawnTarget() {
+            if (!gameActive) return;
+            
+            const target = document.createElement('div');
+            target.className = 'target';
+            
+            // 随机生成靶子类型 (70%普通靶子, 20%快速靶子, 10%高分靶子)
+            const rand = Math.random();
+            let size, color, points, speed;
+            
+            if (rand < 0.7) {
+                // 普通靶子
+                size = Math.floor(Math.random() * 30) + 30;
+                color = '#FF5252';
+                points = 10;
+                speed = 1;
+            } else if (rand < 0.9) {
+                // 快速靶子 (蓝色)
+                size = Math.floor(Math.random() * 20) + 25;
+                color = '#2196F3';
+                points = 20;
+                speed = 2;
+            } else {
+                // 高分靶子 (金色)
+                size = Math.floor(Math.random() * 25) + 35;
+                color = '#FFC107';
+                points = 30;
+                speed = 0.5;
+            }
+            
+            target.style.width = size + 'px';
+            target.style.height = size + 'px';
+            target.style.backgroundColor = color;
+            target.dataset.points = points;
+            
+            // 随机位置
+            const maxX = window.innerWidth - size;
+            const maxY = window.innerHeight - size;
+            const x = Math.floor(Math.random() * maxX);
+            const y = Math.floor(Math.random() * maxY);
+            
+            target.style.left = x + 'px';
+            target.style.top = y + 'px';
+            
+            // 添加移动动画
+            const moveX = (Math.random() - 0.5) * 4 * speed;
+            const moveY = (Math.random() - 0.5) * 4 * speed;
+            
+            target.moveX = moveX;
+            target.moveY = moveY;
+            
+            gameContainer.appendChild(target);
+            
+            // 一段时间后自动移除靶子
+            setTimeout(() => {
+                if (target.parentNode) {
+                    target.remove();
+                }
+            }, 3000);
+        }
+        
+        // 移动靶子
+        function moveTargets() {
+            if (!gameActive) return;
+            
+            const targets = document.querySelectorAll('.target');
+            targets.forEach(target => {
+                const rect = target.getBoundingClientRect();
+                let x = parseFloat(target.style.left);
+                let y = parseFloat(target.style.top);
+                const size = rect.width;
+                
+                // 更新位置
+                x += target.moveX;
+                y += target.moveY;
+                
+                // 边界检测和反弹
+                if (x <= 0 || x >= window.innerWidth - size) {
+                    target.moveX = -target.moveX;
+                    x = x <= 0 ? 0 : window.innerWidth - size;
+                }
+                
+                if (y <= 0 || y >= window.innerHeight - size) {
+                    target.moveY = -target.moveY;
+                    y = y <= 0 ? 0 : window.innerHeight - size;
+                }
+                
+                target.style.left = x + 'px';
+                target.style.top = y + 'px';
+            });
+        }
+        
+        // 开始游戏
+        function startGame() {
+            // 重置游戏状态
+            score = 0;
+            timeLeft = 60;
+            shotsFired = 0;
+            targetsHit = 0;
+            gameActive = true;
+            
+            // 更新UI
+            scoreElement.textContent = score;
+            timerElement.textContent = timeLeft;
+            updateAccuracy();
+            
+            // 显示准星
+            crosshair.style.display = 'block';
+            
+            // 隐藏开始界面
+            startScreen.style.display = 'none';
+            
+            // 隐藏游戏结束界面
+            gameOverScreen.style.display = 'none';
+            
+            // 移除所有靶子
+            document.querySelectorAll('.target').forEach(target => target.remove());
+            
+            // 开始生成靶子
+            targetSpawnTimer = setInterval(spawnTarget, 800);
+            
+            // 开始移动靶子
+            const moveTimer = setInterval(moveTargets, 16); // ~60fps
+            
+            // 开始倒计时
+            timer = setInterval(() => {
+                timeLeft--;
+                timerElement.textContent = timeLeft;
+                
+                if (timeLeft <= 0) {
+                    endGame();
+                    clearInterval(moveTimer);
+                }
+            }, 1000);
+        }
+        
+        // 结束游戏
+        function endGame() {
+            gameActive = false;
+            
+            // 清除定时器
+            clearInterval(timer);
+            clearInterval(targetSpawnTimer);
+            
+            // 隐藏准星
+            crosshair.style.display = 'none';
+            
+            // 显示游戏结束界面
+            finalScoreElement.textContent = '得分: ' + score;
+            gameOverScreen.style.display = 'flex';
+        }
+        
+        // 事件监听器
+        startButton.addEventListener('click', startGame);
+        restartButton.addEventListener('click', startGame);
+    </script>
+</body>
+</html>
